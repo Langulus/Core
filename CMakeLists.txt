@@ -94,6 +94,9 @@ type comparisons and allows you to dynamically modify the reflection at runtime.
 This feature can be enabled only if LANGULUS_OPTION_MANAGED_MEMORY is enabled. \
 Enabled by default" ON)
 
+option(LANGULUS_OPTION_PORI
+"Use PORI for reflection instead of RTTI. Enabled by default" ON)
+
 option(LANGULUS_OPTION_MEMORY_STATISTICS
 "Memory manager shall keep track of statistics, for the price of little overhead. \
 Disabled by default" OFF)
@@ -158,6 +161,7 @@ reflect_option(LANGULUS_OPTION_COMPRESSION         "Compressable memory enabled"
 reflect_option(LANGULUS_OPTION_ENCRYPTION          "Encryptable memory enabled")
 reflect_option(LANGULUS_OPTION_MANAGED_MEMORY      "Managed memory enabled")
 reflect_option(LANGULUS_OPTION_MANAGED_REFLECTION  "Managed reflection enabled")
+reflect_option(LANGULUS_OPTION_PORI                "PORI reflection enabled")
 reflect_option(LANGULUS_OPTION_MEMORY_STATISTICS   "Memory statistics enabled")
 reflect_option(LANGULUS_OPTION_SHARED_LIBRARIES    "Building shared libraries enabled")
 reflect_option(LANGULUS_OPTION_FORCE_TYPE_ERASURE  "Forced type-erasure enabled")
