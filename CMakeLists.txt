@@ -118,9 +118,11 @@ add_library(LangulusCore INTERFACE)
 
 if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(LangulusCore INTERFACE /Zc:preprocessor)
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU" AND NOT MSVC)
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(LangulusCore INTERFACE -Wno-trigraphs)
-    target_compile_options(LangulusCore INTERFACE -fvisibility=hidden -fvisibility-inlines-hidden)
+    if(NOT MSVC)
+        target_compile_options(LangulusCore INTERFACE -fvisibility=hidden -fvisibility-inlines-hidden)
+    endif()
 endif()
 
 target_compile_features(LangulusCore INTERFACE cxx_std_26)
