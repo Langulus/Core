@@ -1,5 +1,6 @@
 include(FetchContent)
 
+if(NOT COMMAND fetch_langulus_module)
 # Utility for fetching langulus libraries using FetchContent                  
 function(fetch_langulus_module NAME GIT_TAG TAG)
    if(NOT TARGET "Langulus${NAME}")
@@ -38,7 +39,9 @@ function(fetch_langulus_module NAME GIT_TAG TAG)
       FetchContent_MakeAvailable(Langulus${NAME})
    endif()
 endfunction()
+endif()
 
+if(NOT COMMAND fetch_external_module)
 # Utility for fetching external libraries using FetchContent                  
 function(fetch_external_module NAME GIT_REPOSITORY REPO GIT_TAG TAG)
     if(NOT DEFINED LANGULUS_EXTERNAL_DIRECTORY)
@@ -74,7 +77,9 @@ function(fetch_external_module NAME GIT_REPOSITORY REPO GIT_TAG TAG)
    set(${NAME}_SOURCE_DIR "${${LOWERCASE_NAME}_SOURCE_DIR}" CACHE INTERNAL "${NAME} source directory")
    set(${NAME}_BINARY_DIR "${${LOWERCASE_NAME}_BINARY_DIR}" CACHE INTERNAL "${NAME} binary directory")
 endfunction()
+endif()
 
+if(NOT COMMAND add_langulus_library)
 # Create a library dependent on build configuration                           
 function(add_langulus_library NAME)
    set(multiValueArgs SOURCES LIBRARIES DEPENDENCIES EMSCRIPTEN_COMPILE_FLAGS EMSCRIPTEN_LINK_FLAGS)
@@ -126,7 +131,9 @@ function(add_langulus_library NAME)
       endif()
    endforeach()
 endfunction()
+endif()
 
+if(NOT COMMAND add_langulus_mod)
 # Create a shared module library												
 function(add_langulus_mod NAME)
    if (EMSCRIPTEN)
@@ -156,7 +163,9 @@ function(add_langulus_mod NAME)
    # - we wouldn't want a mod to load any base framework symbols		
    target_link_libraries(${NAME} PRIVATE Langulus)
 endfunction()
+endif()
 
+if(NOT COMMAND add_langulus_app)
 # Create an executable															
 function(add_langulus_app NAME)
    set(multiValueArgs SOURCES LIBRARIES DEPENDENCIES EMSCRIPTEN_COMPILE_FLAGS EMSCRIPTEN_LINK_FLAGS)
@@ -204,7 +213,9 @@ function(add_langulus_app NAME)
       endif()
    endforeach()
 endfunction()
+endif()
 
+if(NOT COMMAND add_langulus_test)
 # Create a test executable if tests are enabled                               
 function(add_langulus_test NAME)
    # Don't fetch langulus libraries if we're building the framework	
@@ -221,3 +232,4 @@ function(add_langulus_test NAME)
    )
    message(STATUS "[LANGULUS] Test added: ${NAME}")
 endfunction()
+endif()
