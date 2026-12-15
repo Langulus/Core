@@ -18,8 +18,19 @@ endif()
 
 # Reflected options                                                           
 option(LANGULUS_OPTION_SHARED_LIBRARIES 
-"Will build shared libraries (DLL/SO/WASM) if enabled, \
+"Will also build shared libraries (DLL/SO/WASM) if enabled, \
 true by default" ON)
+
+option(LANGULUS_OPTION_IPO
+"Enable interprocedural optimization for release configurations" OFF)
+
+if(LANGULUS_OPTION_IPO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT LANGULUS_IPO_SUPPORTED OUTPUT LANGULUS_IPO_ERROR LANGUAGES CXX)
+    if(NOT LANGULUS_IPO_SUPPORTED)
+        message(FATAL_ERROR "[LANGULUS] IPO was requested but is not supported: ${LANGULUS_IPO_ERROR}")
+    endif()
+endif()
     
 option(LANGULUS_OPTION_SAFE_MODE 
 "Overrides additional error checking and sanity checks, \
@@ -112,6 +123,14 @@ if (LANGULUS_OPTION_SHARED_LIBRARIES)
     set(CMAKE_POSITION_INDEPENDENT_CODE ON CACHE INTERNAL "" FORCE)
 else()
     set(LANGULUS_LIBRARY_TYPE STATIC CACHE INTERNAL "" FORCE)
+endif()
+
+if(EMSCRIPTEN)
+    set(CMAKE_CXX_LINK_LIBRARY_USING_WHOLE_ARCHIVE
+        "LINKER:--whole-archive" "<LINK_ITEM>" "LINKER:--no-whole-archive"
+        CACHE INTERNAL "Emscripten whole-archive link feature" FORCE)
+    set(CMAKE_CXX_LINK_LIBRARY_USING_WHOLE_ARCHIVE_SUPPORTED TRUE
+        CACHE INTERNAL "Emscripten whole-archive link feature support" FORCE)
 endif()
 
 add_library(LangulusCore INTERFACE)

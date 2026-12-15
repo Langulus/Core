@@ -379,7 +379,7 @@
 #endif
 
 /// Shared object export/import attributes                                    
-#ifdef LANGULUS_OPTION_SHARED_LIBRARIES
+#if defined(LANGULUS_OPTION_SHARED_LIBRARIES) && (!defined(LANGULUS_STATIC) || defined(LANGULUS_EXPORT_ALL))
    #if LANGULUS_COMPILER(GCC) or LANGULUS_COMPILER(CLANG) or LANGULUS_COMPILER(WASM)
       #if LANGULUS_OS(WINDOWS)
          #define LANGULUS_EXPORT() __attribute__ ((dllexport))

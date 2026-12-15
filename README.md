@@ -18,6 +18,15 @@ Then just link to your target to get all the include directories:
 ```cmake
 target_link_libraries(YourLibrary PUBLIC LangulusCore)
 ```
+
+Compiled Langulus components provide a static target with a `Static` suffix,
+such as `LangulusRTTIStatic`. When `LANGULUS_OPTION_SHARED_LIBRARIES` is
+enabled, the unsuffixed target is a self-contained shared library; otherwise
+the suffixed target aliases the unsuffixed static target. Do not load related
+shared bundles together, because each embeds its own copy of its dependencies.
+Set `LANGULUS_OPTION_IPO` to enable interprocedural optimization for these
+libraries and their static dependencies in Release and RelWithDebInfo builds.
+
 ---------------
 Alternatively, you can always just download and copy the headers.
 

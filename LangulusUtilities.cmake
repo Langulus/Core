@@ -79,13 +79,36 @@ function(fetch_external_module NAME GIT_REPOSITORY REPO GIT_TAG TAG)
 endfunction()
 endif()
 
+if(NOT COMMAND langulus_enable_ipo)
+function(langulus_enable_ipo NAME)
+   if(LANGULUS_OPTION_IPO)
+      get_target_property(imported ${NAME} IMPORTED)
+      if(imported)
+         message(FATAL_ERROR "[LANGULUS] IPO cannot be enabled on prebuilt target ${NAME}")
+      endif()
+      set_target_properties(${NAME} PROPERTIES
+         INTERPROCEDURAL_OPTIMIZATION_RELEASE ON
+         INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO ON
+      )
+   endif()
+endfunction()
+endif()
+
 if(NOT COMMAND add_langulus_library)
 # Create a library dependent on build configuration                           
 function(add_langulus_library NAME)
+   set(oneValueArgs TYPE)
    set(multiValueArgs SOURCES LIBRARIES DEPENDENCIES EMSCRIPTEN_COMPILE_FLAGS EMSCRIPTEN_LINK_FLAGS)
-   cmake_parse_arguments(PARSE_ARGV 0 arg "" "" "${multiValueArgs}")
+   cmake_parse_arguments(PARSE_ARGV 1 arg "" "${oneValueArgs}" "${multiValueArgs}")
 
-   if (EMSCRIPTEN AND LANGULUS_OPTION_SHARED_LIBRARIES)
+   if (NOT arg_TYPE)
+      set(arg_TYPE "${LANGULUS_LIBRARY_TYPE}")
+   endif()
+   if (NOT arg_TYPE STREQUAL "STATIC" AND NOT arg_TYPE STREQUAL "SHARED")
+      message(FATAL_ERROR "[LANGULUS] Unsupported library type: ${arg_TYPE}")
+   endif()
+
+   if (EMSCRIPTEN AND arg_TYPE STREQUAL "SHARED")
       # When building for emscripten, we "fake" a shared library by           
       # creating an executable with exports and no entry point                
       # This "fake" shared library has to be linked in a specific way         
@@ -113,23 +136,88 @@ function(add_langulus_library NAME)
       # file by using --preload-file with all the required mods, like         
       # so: ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/LangulusMod*.so                 
       foreach(ITEM ${arg_LIBRARIES})
-         get_target_property(target_type ${ITEM} TYPE)
-         if (target_type STREQUAL "SHARED_LIBRARY")
+         if(TARGET ${ITEM})
+            get_target_property(target_type ${ITEM} TYPE)
+            get_target_property(target_suffix ${ITEM} SUFFIX)
+         else()
+            set(target_type "")
+            set(target_suffix "")
+         endif()
+         if (target_type STREQUAL "SHARED_LIBRARY" OR
+             (target_type STREQUAL "EXECUTABLE" AND target_suffix STREQUAL ".wasm"))
             target_link_libraries(${NAME} PRIVATE $<TARGET_FILE:${ITEM}> ${ITEM})
          else()
             target_link_libraries(${NAME} PRIVATE ${ITEM})
          endif ()
       endforeach()
    else()
-      add_library(${NAME} ${LANGULUS_LIBRARY_TYPE} ${arg_SOURCES})
+      add_library(${NAME} ${arg_TYPE} ${arg_SOURCES})
       target_link_libraries(${NAME} PRIVATE ${arg_LIBRARIES})
    endif()
+
+   langulus_enable_ipo(${NAME})
       
    foreach(ITEM ${arg_DEPENDENCIES})
       if (TARGET ${ITEM})
          add_dependencies(${NAME} ${ITEM})
       endif()
    endforeach()
+endfunction()
+endif()
+
+if(NOT COMMAND add_langulus_component)
+function(add_langulus_component NAME)
+   set(options EMPTY)
+   set(multiValueArgs SOURCES INCLUDE_DIRECTORIES COMPONENTS INTERFACES LIBRARIES DEFINITIONS)
+   cmake_parse_arguments(PARSE_ARGV 1 arg "${options}" "" "${multiValueArgs}")
+
+   if(arg_EMPTY)
+      list(APPEND arg_SOURCES "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/LangulusEmpty.cpp")
+   endif()
+
+   add_library(${NAME}Headers INTERFACE)
+   target_include_directories(${NAME}Headers INTERFACE ${arg_INCLUDE_DIRECTORIES})
+   target_compile_definitions(${NAME}Headers INTERFACE ${arg_DEFINITIONS})
+   target_link_libraries(${NAME}Headers INTERFACE ${arg_INTERFACES} ${arg_LIBRARIES})
+
+   set(archives)
+   foreach(component IN LISTS arg_COMPONENTS)
+      if(NOT TARGET ${component}Static OR NOT TARGET ${component}Headers)
+         message(FATAL_ERROR "[LANGULUS] Missing static dependency ${component} for ${NAME}")
+      endif()
+      target_link_libraries(${NAME}Headers INTERFACE ${component}Headers)
+      list(APPEND archives ${component}Static)
+      get_target_property(transitive ${component}Static LANGULUS_COMPONENT_ARCHIVES)
+      if(transitive)
+         list(APPEND archives ${transitive})
+      endif()
+   endforeach()
+   list(REMOVE_DUPLICATES archives)
+
+   if(LANGULUS_OPTION_SHARED_LIBRARIES)
+      set(static_target ${NAME}Static)
+   else()
+      set(static_target ${NAME})
+   endif()
+   add_langulus_library(${static_target} TYPE STATIC SOURCES ${arg_SOURCES})
+   target_compile_definitions(${static_target} PRIVATE LANGULUS_EXPORT_ALL INTERFACE LANGULUS_STATIC)
+   target_link_libraries(${static_target} PUBLIC ${NAME}Headers)
+   foreach(component IN LISTS arg_COMPONENTS)
+      target_link_libraries(${static_target} PRIVATE ${component}Static)
+   endforeach()
+   set_property(TARGET ${static_target} PROPERTY LANGULUS_COMPONENT_ARCHIVES "${archives}")
+
+   if(LANGULUS_OPTION_SHARED_LIBRARIES)
+      add_langulus_library(${NAME} TYPE SHARED SOURCES ${arg_SOURCES})
+      target_compile_definitions(${NAME} PRIVATE LANGULUS_EXPORT_ALL)
+      target_link_libraries(${NAME} PUBLIC ${NAME}Headers)
+      foreach(archive IN LISTS archives)
+         target_link_libraries(${NAME} PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,${archive}>")
+         set_property(TARGET ${NAME} APPEND PROPERTY LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,${archive}")
+      endforeach()
+   else()
+      add_library(${NAME}Static ALIAS ${NAME})
+   endif()
 endfunction()
 endif()
 
@@ -196,8 +284,15 @@ function(add_langulus_app NAME)
       # file by using --preload-file with all the required mods, like         
       # so: ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/LangulusMod*.so                 
       foreach(ITEM ${arg_LIBRARIES})
-         get_target_property(target_type ${ITEM} TYPE)
-         if (target_type STREQUAL "SHARED_LIBRARY")
+         if(TARGET ${ITEM})
+            get_target_property(target_type ${ITEM} TYPE)
+            get_target_property(target_suffix ${ITEM} SUFFIX)
+         else()
+            set(target_type "")
+            set(target_suffix "")
+         endif()
+         if (target_type STREQUAL "SHARED_LIBRARY" OR
+             (target_type STREQUAL "EXECUTABLE" AND target_suffix STREQUAL ".wasm"))
             target_link_libraries(${NAME} PRIVATE $<TARGET_FILE:${ITEM}> ${ITEM})
          else()
             target_link_libraries(${NAME} PRIVATE ${ITEM})
@@ -223,8 +318,32 @@ function(add_langulus_test NAME)
       fetch_langulus_module(Testing GIT_TAG wip)
    endif()
 
-   add_langulus_app(${NAME} ${ARGN})
+   set(multiValueArgs SOURCES LIBRARIES DEPENDENCIES EMSCRIPTEN_COMPILE_FLAGS EMSCRIPTEN_LINK_FLAGS)
+   cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "${multiValueArgs}")
+   set(test_libraries)
+   set(uses_framework FALSE)
+   foreach(library IN LISTS arg_LIBRARIES)
+      if(library STREQUAL "Langulus")
+         set(uses_framework TRUE)
+         list(APPEND test_libraries "${library}")
+      elseif(TARGET ${library}Static)
+         list(APPEND test_libraries "${library}Static")
+      else()
+         list(APPEND test_libraries "${library}")
+      endif()
+   endforeach()
+
+   add_langulus_app(${NAME}
+      SOURCES ${arg_SOURCES}
+      LIBRARIES ${test_libraries}
+      DEPENDENCIES ${arg_DEPENDENCIES}
+      EMSCRIPTEN_COMPILE_FLAGS ${arg_EMSCRIPTEN_COMPILE_FLAGS}
+      EMSCRIPTEN_LINK_FLAGS ${arg_EMSCRIPTEN_LINK_FLAGS}
+   )
    target_link_libraries(${NAME} PRIVATE LangulusTesting)
+   if(NOT uses_framework)
+      target_link_libraries(${NAME} PRIVATE LangulusPercistStatic)
+   endif()
    add_test(
       NAME              ${NAME}
       COMMAND           ${NAME}
