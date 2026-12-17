@@ -110,11 +110,18 @@ option(LANGULUS_OPTION_PORI
 
 option(LANGULUS_OPTION_MEMORY_STATISTICS
 "Memory manager shall keep track of statistics, for the price of little overhead. \
+This can be enabled only if LANGULUS_OPTION_MANAGED_MEMORY is enabled as well. \
 Disabled by default" OFF)
 
 if (LANGULUS_OPTION_BENCHMARK OR LANGULUS_OPTION_PROFILING)
-   set(LANGULUS_OPTION_SAFE_MODE OFF CACHE BOOL "Disabled due to LANGULUS_OPTION_BENCHMARK or \
+   set(LANGULUS_OPTION_SAFE_MODE OFF CACHE BOOL
+"Disabled due to LANGULUS_OPTION_BENCHMARK or \
 LANGULUS_OPTION_PROFILING being enabled" FORCE)
+endif()
+
+if (NOT LANGULUS_OPTION_MANAGED_MEMORY)
+   set(LANGULUS_OPTION_MEMORY_STATISTICS OFF CACHE BOOL
+   "Disabled due to LANGULUS_OPTION_MANAGED_MEMORY being disabled" FORCE)
 endif()
 
 
