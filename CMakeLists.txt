@@ -142,6 +142,11 @@ endif()
 
 add_library(LangulusCore INTERFACE)
 
+# Enable exceptions on ClangCL
+target_compile_options(LangulusCore INTERFACE
+    "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/EHsc>"
+)
+
 if(MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(LangulusCore INTERFACE /Zc:preprocessor)
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
